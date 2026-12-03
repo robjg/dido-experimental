@@ -98,7 +98,7 @@ public class MarketPriceClientService {
 
         KeyPublisher<String> keyPublisher = this.keyPublisher;
         if (this.symbols != null) {
-            keyPublisher = KeyPublisher.of(this.symbols);
+            keyPublisher = KeyPublisher.ofList(this.symbols);
         }
 
         DidoOmmConsumerClient client = MarketPriceClient.with()

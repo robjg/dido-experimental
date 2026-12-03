@@ -28,17 +28,10 @@ public class DidoOmmConsumerConnection
 
     private final AtomicReference<DataDictionary> dictionaryRef;
 
-    /**
-     * Currently using the field list, if no dictionary.
-     */
-    private final List<AutoCloseable> closeTasks;
-
     DidoOmmConsumerConnection(OmmConsumer consumer,
-                              AtomicReference<DataDictionary> dictionaryRef,
-                              List<AutoCloseable> closeTasks) {
+                              AtomicReference<DataDictionary> dictionaryRef) {
         this.consumer = consumer;
         this.dictionaryRef = dictionaryRef;
-        this.closeTasks = closeTasks;
     }
 
     @Override
@@ -51,21 +44,13 @@ public class DidoOmmConsumerConnection
 
     @Override
     public void close() {
-        closeTasks.forEach(closeTask -> {
-            try {
-                closeTask.close();
-            } catch (Exception e) {
-                logger.warn("Failed closing {}", closeTask, e);
-            }
-        });
+        logger.info("Shutting down consumer.");
         consumer.uninitialize();
     }
 
     public static class Settings {
 
         private String host;
-
-        private String serviceName;
 
         private Path configPath;
 
@@ -79,11 +64,6 @@ public class DidoOmmConsumerConnection
 
         public Settings host(String host) {
             this.host = host;
-            return this;
-        }
-
-        public Settings serviceName(String serviceName) {
-            this.serviceName = serviceName;
             return this;
         }
 
@@ -114,11 +94,6 @@ public class DidoOmmConsumerConnection
 
         public DidoOmmConsumerConnection start() {
 
-            List<AutoCloseable> closeTasks = new ArrayList<>();
-
-            String serviceName = Objects.requireNonNullElse(this.serviceName,
-                    "DIRECT_FEED");
-
             OmmConsumerConfig config;
             if (configPath == null) {
                 logger.info("Creating default OmmConsumerConfig");
@@ -146,13 +121,13 @@ public class DidoOmmConsumerConnection
             dictionaryConsumers.add(dictionaryRef::set);
 
             DidoOmmConsumerConnection client = new DidoOmmConsumerConnection(
-                    consumer, dictionaryRef, closeTasks);
+                    consumer, dictionaryRef);
 
             ReqMsg reqMsg = EmaFactory.createReqMsg();
 
             if (started != null) {
                 dictionaryConsumers.add(ignored -> {
-                    logger.info("Signalling Consumer Start.");
+                    logger.info("Signalling Consumer Started.");
                     started.run();
                 });
             }
@@ -173,7 +148,7 @@ public class DidoOmmConsumerConnection
                 onDictionary.accept(dictionary);
             }
 
-            logger.info("Started Consumer to host {}, service name {}", host, serviceName);
+            logger.info("Started Consumer to host {}", host);
 
             return client;
         }

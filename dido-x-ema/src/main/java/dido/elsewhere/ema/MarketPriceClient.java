@@ -146,9 +146,10 @@ public class MarketPriceClient implements OmmConsumerClient {
                 closeTasks.add(keySubscriber);
             }
 
-            logger.info("Started Client to service name {}", serviceName);
+            logger.info("Started Market Price Client to service name {}", serviceName);
 
             return () -> {
+                logger.info("Closing Market Price Client to service name {}", serviceName);
                 closeTasks.forEach(closeTask -> {
                     try {
                         closeTask.close();
@@ -337,7 +338,16 @@ public class MarketPriceClient implements OmmConsumerClient {
     }
 
     public void onStatusMsg(StatusMsg statusMsg, OmmConsumerEvent event) {
-        logger.info("onStatusMsg: Ignoring {}", statusMsg);
+
+        OmmState state = statusMsg.state();
+        if (state.streamState() == OmmState.StreamState.CLOSED) {
+            String key = statusMsg.name();
+            dataConsumer.onDelete(key);
+            logger.debug("onStatusMsg: {}, D", statusMsg);
+        }
+        else {
+            logger.info("onStatusMsg: Ignoring {}", statusMsg);
+        }
     }
 
     public void onGenericMsg(GenericMsg genericMsg, OmmConsumerEvent consumerEvent) {

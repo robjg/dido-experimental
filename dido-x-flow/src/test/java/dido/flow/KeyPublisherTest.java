@@ -35,7 +35,7 @@ class KeyPublisherTest {
         };
         Results results = new Results();
 
-        KeyPublisher.of(List.of(1,2,3))
+        KeyPublisher.ofList(List.of(1,2,3))
                 .subscribeKeys(results)
                 .close();
 

@@ -36,7 +36,10 @@ class DictionaryConsumerClient implements OmmConsumerClient {
                 filter(EmaRdm.DICTIONARY_NORMAL), this);
         long h2 = consumer.registerClient(reqMsg.clear().domainType(EmaRdm.MMT_DICTIONARY).name("RWFEnum").
                 filter(EmaRdm.DICTIONARY_NORMAL), this);
+        logger.info("Registered dictionary client on handles {} and {}", h1, h2);
+
         unregister = () -> {
+            logger.info("Shutting down dictionary client on handles {} and {}", h1, h2);
             consumer.unregister(h1);
             consumer.unregister(h2);
         };

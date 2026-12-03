@@ -25,15 +25,25 @@ public class DidoOmmIProvider implements OmmProviderClient {
 
     private static final Logger logger = LoggerFactory.getLogger(DidoOmmIProvider.class);
 
-    public static final int FRAGMENTATION_SIZE = 96000;
+    /**
+     * Login handles
+     */
+    private final Set<Long> logins = new HashSet<>();
 
+    /**
+     * Map symbols to the handles listening.
+     */
     private final Map<String, Set<Long>> handles = new HashMap<>();
 
-    private final DataDictionary dataDictionary;
+    private final DictionaryRequestProcessor dictionaryRequestProcessor;
 
     private final DidoToOmm didoToOmm;
 
     private final RefreshMsg refreshMsg;
+
+    private final StatusMsg statusMsg;
+
+    private final UpdateMsg updateMsg;
 
     private final DataTable<String> dataTable;
 
@@ -48,13 +58,18 @@ public class DidoOmmIProvider implements OmmProviderClient {
                             DidoToOmm didoToOmm,
                             LegacyChainProvider legacyChain,
                             DataTable<String> dataTable) {
-        this.dataDictionary = dataDictionary;
         this.didoToOmm = didoToOmm;
         this.dataTable = dataTable;
         this.refreshMsg = EmaFactory.createRefreshMsg();
+        this.statusMsg = EmaFactory.createStatusMsg();
+        this.updateMsg = EmaFactory.createUpdateMsg();
         this.legacyChain = legacyChain;
-        this.symbolListProcessor = new SymbolListProcessor("INDEX", serviceName, dataTable, refreshMsg);
-        this.directoryRequestProcessor = new DirectoryRequestProcessor(serviceName);
+        this.dictionaryRequestProcessor = new DictionaryRequestProcessor(
+                dataDictionary, refreshMsg);
+        this.symbolListProcessor = new SymbolListProcessor(
+                "INDEX", serviceName, dataTable, refreshMsg);
+        this.directoryRequestProcessor = new DirectoryRequestProcessor(
+                serviceName);
     }
 
     public static class Settings {
@@ -158,6 +173,7 @@ public class DidoOmmIProvider implements OmmProviderClient {
             logger.info("IProvider for {} initialized", serviceName);
 
             return () -> {
+                logger.info("Cleaning up.");
                 closeTasks.forEach(closeTask -> {
                     try {
                         closeTask.close();
@@ -178,8 +194,9 @@ public class DidoOmmIProvider implements OmmProviderClient {
         return dataTable.subscribeKeyedData(new DataForwarder(provider));
     }
 
+    @Override
     public void onReqMsg(ReqMsg reqMsg, OmmProviderEvent event) {
-        logger.info("onReqMsg {}", reqMsg);
+        logger.info("onReqMsg {}, client handle {}, handle {}", reqMsg, event.clientHandle(), event.handle());
 
         switch (reqMsg.domainType()) {
             case EmaRdm.MMT_LOGIN:
@@ -192,7 +209,7 @@ public class DidoOmmIProvider implements OmmProviderClient {
                 directoryRequestProcessor.processRequest(reqMsg, event);
                 break;
             case EmaRdm.MMT_DICTIONARY:
-                processDictionaryRequest(reqMsg, event);
+                dictionaryRequestProcessor.processRequest(reqMsg, event);
                 break;
             case EmaRdm.MMT_SYMBOL_LIST:
                 symbolListProcessor.processRequest(reqMsg, event);
@@ -203,26 +220,31 @@ public class DidoOmmIProvider implements OmmProviderClient {
         }
     }
 
+    @Override
     public void onRefreshMsg(RefreshMsg refreshMsg, OmmProviderEvent event) {
         logger.info("onRefreshMsg {}", refreshMsg);
     }
 
+    @Override
     public void onStatusMsg(StatusMsg statusMsg, OmmProviderEvent event) {
         logger.info("onStatusMsg {}", statusMsg);
     }
 
+    @Override
     public void onGenericMsg(GenericMsg genericMsg, OmmProviderEvent event) {
         logger.info("onGenericMsg {}", genericMsg);
     }
 
+    @Override
     public void onPostMsg(PostMsg postMsg, OmmProviderEvent event) {
         logger.info("onPostMsg {}", postMsg);
     }
 
+    @Override
     public void onReissue(ReqMsg reqMsg, OmmProviderEvent event) {
         switch (reqMsg.domainType()) {
             case EmaRdm.MMT_DICTIONARY:
-                processDictionaryRequest(reqMsg, event);
+                dictionaryRequestProcessor.processRequest(reqMsg, event);
                 break;
             default:
                 processInvalidItemRequest(reqMsg, event);
@@ -230,94 +252,110 @@ public class DidoOmmIProvider implements OmmProviderClient {
         }
     }
 
+    @Override
     public void onClose(ReqMsg reqMsg, OmmProviderEvent event) {
+        logger.info("onCloseMsg {}", reqMsg);
+        long handle = event.handle();
+        if (directoryRequestProcessor.removeHandle(handle)) {
+            return;
+        }
+        if (dictionaryRequestProcessor.removeHandle(handle)) {
+            return;
+        }
+        if (!refreshMsg.hasName()) {
+            logger.warn("Closing unknown handle {}", handle);
+            return;
+        }
+
+        String name = refreshMsg.name();
+        Set<Long> keyHandles = this.handles.get(name);
+        if (keyHandles == null) {
+            logger.info("Unknown key {}", name);
+            return;
+        }
+        if (keyHandles.remove(handle)) {
+            return;
+        }
+        else {
+            logger.info("Unknown handle {}", handle);
+        }
     }
 
+    @Override
     public void onAllMsg(Msg msg, OmmProviderEvent event) {
     }
 
-
     void processLoginRequest(ReqMsg reqMsg, OmmProviderEvent event) {
-        logger.info("processLoginRequest for user {}", reqMsg.name());
-
-        event.provider()
-                .submit(EmaFactory
-                                .createRefreshMsg()
-                                .domainType(EmaRdm.MMT_LOGIN)
-                                .name(reqMsg.name())
-                                .nameType(EmaRdm.USER_NAME)
-                                .complete(true)
-                                .solicited(true)
-                                .state(OmmState.StreamState.OPEN,
-                                        OmmState.DataState.OK,
-                                        OmmState.StatusCode.NONE, "Login accepted"),
-                        event.handle());
-    }
-
-    void processDictionaryRequest(ReqMsg reqMsg, OmmProviderEvent event) {
-        Series series = EmaFactory.createSeries();
-
-        boolean done = false;
-        refreshMsg.clear().clearCache(true);
-
-        int currentValue;
-
-        if (reqMsg.name().equals("RWFFld")) {
-            currentValue = dataDictionary.minFid();
-
-            while (!done) {
-                currentValue = dataDictionary.encodeFieldDictionary(
-                        series, currentValue, reqMsg.filter(), FRAGMENTATION_SIZE);
-
-                done = currentValue == dataDictionary.maxFid();
-
-                event.provider().submit(refreshMsg.name(reqMsg.name())
-                        .serviceName(reqMsg.serviceName())
-                        .domainType(EmaRdm.MMT_DICTIONARY)
-                        .filter(reqMsg.filter())
-                        .payload(series)
-                        .complete(done).
-                        solicited(true), event.handle());
-
-                refreshMsg.clear();
-            }
-        } else if (reqMsg.name().equals("RWFEnum")) {
-            currentValue = 0;
-
-            while (!done) {
-                currentValue = dataDictionary.encodeEnumTypeDictionary(
-                        series, currentValue, reqMsg.filter(), FRAGMENTATION_SIZE);
-
-                done = currentValue == dataDictionary.enumTables().size();
-
-                event.provider().submit(refreshMsg.name(reqMsg.name())
-                        .serviceName(reqMsg.serviceName())
-                        .domainType(EmaRdm.MMT_DICTIONARY)
-                        .filter(reqMsg.filter())
-                        .payload(series)
-                        .complete(done).
-                        solicited(true), event.handle());
-
-                refreshMsg.clear();
-            }
+        long handle = event.handle();
+        long clientHandle = event.clientHandle();
+        logger.info("processLoginRequest for user {}, client handle {}, handle {}", reqMsg.name(),
+                clientHandle, handle);
+        if (logins.contains(clientHandle)) {
+            event.provider()
+                    .submit(statusMsg.clear()
+                                    .name(reqMsg.name())
+                                    .serviceName(reqMsg.serviceName())
+                                    .state(OmmState.StreamState.OPEN,
+                                            OmmState.DataState.NO_CHANGE,
+                                            OmmState.StatusCode.ERROR,
+                                            "Already logged in."),
+                            handle);
+        } else {
+            logins.add(clientHandle);
+            event.provider()
+                    .submit(refreshMsg.clear()
+                                    .domainType(EmaRdm.MMT_LOGIN)
+                                    .name(reqMsg.name())
+                                    .nameType(EmaRdm.USER_NAME)
+                                    .complete(true)
+                                    .solicited(true)
+                                    .state(OmmState.StreamState.OPEN,
+                                            OmmState.DataState.OK,
+                                            OmmState.StatusCode.NONE, "Login accepted"),
+                            event.handle());
         }
     }
+
 
 
     void processMarketPriceRequest(ReqMsg reqMsg, OmmProviderEvent event) {
 
+        if (!logins.contains(event.clientHandle())) {
+            logger.warn("Logins does not contain {}, only {}", event.clientHandle(),
+                    logins);
+            event.provider()
+                    .submit(statusMsg.clear()
+                                    .name(reqMsg.name())
+                                    .serviceName(reqMsg.serviceName())
+                                    .state(OmmState.StreamState.CLOSED,
+                                            OmmState.DataState.SUSPECT,
+                                            OmmState.StatusCode.NOT_AUTHORIZED,
+                                            "No Login"),
+                            event.handle());
+            return;
+        }
+
         String symbolName = reqMsg.name();
 
         Set<Long> handleSet = handles.get(symbolName);
-
         long handle = event.handle();
-        if (handleSet != null && !handleSet.contains(handle)) {
-            processInvalidItemRequest(reqMsg, event);
+
+        // Not sure that this will ever happen as each request appears to get a new handle.
+        if (handleSet != null && handleSet.contains(handle)) {
+            event.provider()
+                    .submit(statusMsg.clear()
+                                    .name(reqMsg.name())
+                                    .serviceName(reqMsg.serviceName())
+                                    .state(OmmState.StreamState.OPEN,
+                                            OmmState.DataState.NO_CHANGE,
+                                            OmmState.StatusCode.ALREADY_OPEN,
+                                            "Already requested."),
+                            event.handle());
             return;
-        } else {
-            handles.computeIfAbsent(symbolName, k -> new HashSet<>())
-                    .add(handle);
         }
+
+        handles.computeIfAbsent(symbolName, k -> new HashSet<>())
+                .add(handle);
 
         FieldList fieldList = null;
         if (legacyChain != null) {
@@ -329,7 +367,6 @@ public class DidoOmmIProvider implements OmmProviderClient {
             DidoData data = dataTable.get(symbolName);
 
             if (data == null) {
-                // TODO: What should we do here.
                 logger.info("No data with key {}", symbolName);
                 return;
             }
@@ -339,20 +376,27 @@ public class DidoOmmIProvider implements OmmProviderClient {
 
         logger.info("Processing Market Price request {}", reqMsg);
 
-        event.provider().submit(EmaFactory.createRefreshMsg()
-                        .name(symbolName)
-                        .serviceId(reqMsg.serviceId())
-                        .solicited(true)
-                        .state(OmmState.StreamState.OPEN, OmmState.DataState.OK, OmmState.StatusCode.NONE, "Refresh Completed")
-                        .payload(fieldList)
-                        .complete(true),
-                handle);
+        event.provider()
+                .submit(refreshMsg.clear()
+                                .name(symbolName)
+                                .serviceId(reqMsg.serviceId())
+                                .solicited(true)
+                                .state(OmmState.StreamState.OPEN, OmmState.DataState.OK, OmmState.StatusCode.NONE, "Refresh Completed")
+                                .payload(fieldList)
+                                .complete(true),
+                        handle);
     }
 
     void processInvalidItemRequest(ReqMsg reqMsg, OmmProviderEvent event) {
-        event.provider().submit(EmaFactory.createStatusMsg().name(reqMsg.name()).serviceName(reqMsg.serviceName()).
-                        state(OmmState.StreamState.CLOSED, OmmState.DataState.SUSPECT, OmmState.StatusCode.NOT_FOUND, "Item not found"),
-                event.handle());
+        event.provider()
+                .submit(statusMsg.clear()
+                                .name(reqMsg.name())
+                                .serviceName(reqMsg.serviceName())
+                                .state(OmmState.StreamState.CLOSED,
+                                        OmmState.DataState.SUSPECT,
+                                        OmmState.StatusCode.NOT_FOUND,
+                                        "Item not found"),
+                        event.handle());
     }
 
 
@@ -377,7 +421,7 @@ public class DidoOmmIProvider implements OmmProviderClient {
 
             FieldList fieldList = didoToOmm.apply(data);
 
-            send(clients, fieldList);
+            sendRefresh(key, clients, fieldList);
         }
 
         @Override
@@ -390,21 +434,62 @@ public class DidoOmmIProvider implements OmmProviderClient {
 
             FieldList fieldList = partialDataFunction.apply(partial);
 
-            send(clients, fieldList);
+            sendUpdate(key, clients, fieldList);
         }
 
         @Override
         public void onDelete(String key) {
 
+            Set<Long> clients = handles.get(key);
+            if (clients == null || clients.isEmpty()) {
+                return;
+            }
+
+            statusMsg.clear()
+                    .name(key)
+                    .state(OmmState.StreamState.CLOSED,
+                            OmmState.DataState.SUSPECT,
+                            OmmState.StatusCode.NOT_FOUND,
+                            "Item deleted");
+
+            for (long handle : clients) {
+                try {
+                    provider.submit(statusMsg, handle);
+                } catch (Exception e) {
+                    logger.error("Failed to delete {}", key, e);
+                }
+            }
         }
 
-        void send(Set<Long> clients, FieldList fieldList) {
+        void sendRefresh(String key, Set<Long> clients, FieldList fieldList) {
 
-            UpdateMsg updateMsg = EmaFactory.createUpdateMsg().payload(fieldList);
+            refreshMsg.clear()
+                    .name(key)
+                    .payload(fieldList)
+                    .complete(true);
 
             for (Long client : clients) {
+                try {
+                    provider.submit(refreshMsg, client);
+                } catch (Exception e) {
+                    logger.error("Failed to send {}", key, e);
+                }
+            }
+        }
 
-                provider.submit(updateMsg, client);
+
+        void sendUpdate(String key, Set<Long> clients, FieldList fieldList) {
+
+            updateMsg.clear()
+                    .name(key)
+                    .payload(fieldList);
+
+            for (Long client : clients) {
+                try {
+                    provider.submit(updateMsg, client);
+                } catch (Exception e) {
+                    logger.error("Failed to send {}", key, e);
+                }
             }
         }
     }

@@ -10,10 +10,17 @@ public interface KeyPublisher<K> {
 
     QuietlyCloseable subscribeKeys(KeyConsumer<? super K> keyConsumer, SubscriptionOptions options);
 
-    static <K> KeyPublisher<K> of(List<? extends K> list) {
+    static <K> KeyPublisher<K> ofList(List<? extends K> list) {
+        //noinspection unchecked
+        return of((K[]) list.toArray());
+    }
+
+    static <K> KeyPublisher<K> of(K... keys) {
         return (keyConsumer, options) -> {
             if (options.snapshot()) {
-                list.forEach(keyConsumer::onKey);
+                for (K k : keys) {
+                    keyConsumer.onKey(k);
+                }
                 keyConsumer.snapshotComplete();
             }
             return () -> {};

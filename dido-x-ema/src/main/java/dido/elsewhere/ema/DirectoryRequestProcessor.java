@@ -10,6 +10,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 public class DirectoryRequestProcessor {
 
@@ -22,13 +24,18 @@ public class DirectoryRequestProcessor {
 
     private final String serviceName;
 
+    private final Set<Long> handles = new HashSet<>();
+
     public DirectoryRequestProcessor(String serviceName) {
         this.serviceName = serviceName;
     }
 
     public void processRequest(ReqMsg reqMsg, OmmProviderEvent event) {
 
-        logger.info("Processing Directory Request as service {}", serviceName);
+        long handle = event.handle();
+
+        logger.info("Processing Directory Request as service {}, handle {}",
+                serviceName, handle);
 
         directoryRefresh.clear();
         directoryService.clear();
@@ -58,8 +65,20 @@ public class DirectoryRequestProcessor {
         directoryRefresh.solicited(true);
         directoryRefresh.clearCache(true);
 
-        event.provider().submit(directoryRefresh.message(), event.handle());
+        event.provider().submit(directoryRefresh.message(), handle);
+
+        handles.add(handle);
     }
 
+    public boolean removeHandle(long handle) {
+
+        if (handles.remove(handle)) {
+            logger.info("Directory request closed handle {}", handle);
+            return true;
+        }
+        else {
+            return false;
+        }
+    }
 
 }

@@ -5,11 +5,10 @@ import dido.data.DidoData;
 import dido.data.FromValues;
 import dido.data.immutable.NonBoxedDataFactoryProvider;
 import dido.data.partial.PartialData;
+import dido.flow.KeyPublisher;
 import dido.flow.KeyedDataEvent;
 import dido.flow.QuietlyCloseable;
 import dido.table.internal.ConcurrentTableBasic;
-import org.hamcrest.MatcherAssert;
-import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,6 +23,9 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.equalTo;
 
 public class DidoIProviderConsumerTest {
 
@@ -118,7 +120,7 @@ public class DidoIProviderConsumerTest {
 
                     System.out.println(event);
 
-                    MatcherAssert.assertThat(event, Matchers.equalTo(expected.remove()));
+                    assertThat(event, equalTo(expected.remove()));
                 }
 
                 List.of(e4, e5)
@@ -132,11 +134,101 @@ public class DidoIProviderConsumerTest {
 
                     System.out.println(event);
 
-                    MatcherAssert.assertThat(event, Matchers.equalTo(expected.remove()));
+                    assertThat(event, equalTo(expected.remove()));
                 }
             }
         }
 
+    }
+
+    @Test
+    void handleDelete() throws Exception {
+
+        BlockingQueue<KeyedDataEvent<String>> queue = new LinkedBlockingQueue<>();
+
+        ConcurrentTableBasic<String> table = ConcurrentTableBasic
+                .create(SCHEMA, new NonBoxedDataFactoryProvider());
+
+        FromValues fromValues = DidoData.withSchema(SCHEMA);
+
+        DidoData d1 = fromValues.of(99.9, 100.1, 80, 90);
+        DidoData d2 = fromValues.of(104.9, 105.1, 30, 20);
+        DidoData d3 = fromValues.of(79.9, 80.1, 110, 100);
+
+        KeyedDataEvent<String> e1 = KeyedDataEvent.complete("IBM.N", d1);
+        KeyedDataEvent<String> e2 = KeyedDataEvent.complete("APPL.OQ", d2);
+        KeyedDataEvent<String> e3 = KeyedDataEvent.complete("MSFT.OQ", d3);
+
+        KeyedDataEvent<String> e4 = KeyedDataEvent.delete("IBM.N");
+        KeyedDataEvent<String> e5 = KeyedDataEvent.delete("APPL.OQ");
+
+
+        Queue<KeyedDataEvent<String>> expected = new LinkedList<>(List.of(e1, e2, e3, e4, e5));
+
+        int port = freePort();
+
+        CountDownLatch latch1 = new CountDownLatch(1);
+
+        try (AutoCloseable providerClose = DidoOmmIProvider.with()
+                .configPath(providerConfigPath)
+                .fieldDictionaryPath(fieldDictionaryPath)
+                .enumTypeDictionaryPath(enumTypeDictionaryPath)
+                .port(port)
+                .from(table);
+
+             DidoOmmConsumerConnection consumerConnection = DidoOmmConsumerConnection.with()
+                     .host("localhost:" + port)
+                     .configPath(consumerConfigPath)
+                     .started(latch1::countDown)
+                     .start()
+        )
+        {
+            latch1.await();
+
+            CountDownLatch latch2 = new CountDownLatch(1);
+
+            DidoOmmConsumerClient marketPriceClient = MarketPriceClient.with()
+                    .serviceName("DIRECT_FEED")
+                    .schema(SCHEMA)
+                    .keyPublisher(KeyPublisher.of("IBM.N","APPL.OQ","MSFT.OQ"))
+                    .started(latch2::countDown)
+                    .to(KeyedDataEvent.asKeyedDataConsumer(queue::add));
+
+            try (QuietlyCloseable clientClose = consumerConnection.register(marketPriceClient)) {
+
+                logger.info("** Started Delete Test");
+
+                List.of(e1, e2, e3)
+                        .forEach(KeyedDataEvent.fromKeyedDataConsumer(table));
+
+                logger.info("** Delete, Table Populated");
+
+                latch2.await();
+
+                for (int i = 0; i < 3; i++) {
+
+                    KeyedDataEvent<String> event = queue.poll(20, TimeUnit.SECONDS);
+
+                    logger.info("Client Event before deletes: {}", event);
+
+                    assertThat(event, equalTo(expected.remove()));
+                }
+
+                List.of(e4, e5)
+                        .forEach(KeyedDataEvent.fromKeyedDataConsumer(table));
+
+                logger.info("** Delete Events sent");
+
+                for (int i = 0; i < 2; i++) {
+
+                    KeyedDataEvent<String> event = queue.poll(20, TimeUnit.SECONDS);
+
+                    logger.info("Client Event after deletes: {}", event);
+
+                    assertThat(event, equalTo(expected.remove()));
+                }
+            }
+        }
     }
 
     int freePort() throws IOException {
