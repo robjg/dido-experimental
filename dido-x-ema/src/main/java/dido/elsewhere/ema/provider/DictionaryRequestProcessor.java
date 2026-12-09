@@ -1,4 +1,4 @@
-package dido.elsewhere.ema;
+package dido.elsewhere.ema.provider;
 
 import com.refinitiv.ema.access.*;
 import com.refinitiv.ema.rdm.DataDictionary;

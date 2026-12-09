@@ -1,4 +1,4 @@
-package dido.elsewhere.ema;
+package dido.elsewhere.ema.consumer;
 
 import com.refinitiv.ema.access.Data;
 import com.refinitiv.ema.access.DataType;

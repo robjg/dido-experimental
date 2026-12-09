@@ -19,12 +19,12 @@
                                 <value value="${table}"/>
                             </to>
                             <legacyChain>
-                                <bean class="dido.elsewhere.ema.IndexConsumerConfigSupplier"
+                                <lseg:consumer-index
                                       firstIndex="5" linkFieldFormat="LONGLINK%d"
                                       prevLrName="LONGPREVLR" nextLrName="LONGNEXTLR"
                                       refCountName="REF_COUNT"
                                       chainNameFormat="Foo.%d">
-                                </bean>
+                                </lseg:consumer-index>
                             </legacyChain>
                         </lseg:ema-client>
                         <dido:table id="table" xmlns:dido="oddjob:dido"/>

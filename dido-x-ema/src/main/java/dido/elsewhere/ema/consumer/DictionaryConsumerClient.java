@@ -1,4 +1,4 @@
-package dido.elsewhere.ema;
+package dido.elsewhere.ema.consumer;
 
 import com.refinitiv.ema.access.*;
 import com.refinitiv.ema.rdm.DataDictionary;
@@ -8,7 +8,11 @@ import org.slf4j.LoggerFactory;
 
 import java.util.function.Consumer;
 
-class DictionaryConsumerClient implements OmmConsumerClient {
+/**
+ * Handles the consumption of a stream into an Ema Data Dictionary.
+ *
+ */
+public class DictionaryConsumerClient implements OmmConsumerClient {
 
     private static final Logger logger = LoggerFactory.getLogger(DictionaryConsumerClient.class);
 
@@ -23,7 +27,7 @@ class DictionaryConsumerClient implements OmmConsumerClient {
 
     private Runnable unregister;
 
-    DictionaryConsumerClient(DataDictionary dataDictionary,
+    public DictionaryConsumerClient(DataDictionary dataDictionary,
                              ReqMsg reqMsg,
                              Consumer<? super DataDictionary> onDictionary) {
         this.dataDictionary = dataDictionary;
@@ -31,7 +35,8 @@ class DictionaryConsumerClient implements OmmConsumerClient {
         this.onDictionary = onDictionary;
     }
 
-    void register(OmmConsumer consumer) {
+    public void register(OmmConsumer consumer) {
+
         long h1 = consumer.registerClient(reqMsg.clear().domainType(EmaRdm.MMT_DICTIONARY).name("RWFFld").
                 filter(EmaRdm.DICTIONARY_NORMAL), this);
         long h2 = consumer.registerClient(reqMsg.clear().domainType(EmaRdm.MMT_DICTIONARY).name("RWFEnum").

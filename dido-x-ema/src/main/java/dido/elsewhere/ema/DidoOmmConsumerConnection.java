@@ -5,6 +5,7 @@ import com.refinitiv.ema.access.OmmConsumer;
 import com.refinitiv.ema.access.OmmConsumerConfig;
 import com.refinitiv.ema.access.ReqMsg;
 import com.refinitiv.ema.rdm.DataDictionary;
+import dido.elsewhere.ema.consumer.DictionaryConsumerClient;
 import dido.flow.QuietlyCloseable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +19,9 @@ import java.util.function.Consumer;
 
 /**
  * Wraps a {@link OmmConsumer} so that it may accept {@link DidoOmmConsumerClient}s.
+ * <p>
+ * The starting point is {@link #with()}
+ * </p>
  */
 public class DidoOmmConsumerConnection
         implements DidoOmmConsumer, QuietlyCloseable {

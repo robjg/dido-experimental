@@ -1,4 +1,4 @@
-package dido.elsewhere.ema;
+package dido.elsewhere.ema.chain;
 
 import com.refinitiv.ema.access.EmaFactory;
 import com.refinitiv.ema.access.FieldEntry;

@@ -1,5 +1,7 @@
-package dido.elsewhere.ema;
+package dido.elsewhere.ema.beans;
 
+import dido.elsewhere.ema.DidoOmmConsumer;
+import dido.elsewhere.ema.DidoOmmConsumerConnection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

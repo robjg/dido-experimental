@@ -1,8 +1,9 @@
-package dido.elsewhere.ema;
+package dido.elsewhere.ema.chain;
 
 import com.refinitiv.ema.access.FieldEntry;
 import com.refinitiv.ema.access.FieldList;
 import com.refinitiv.ema.rdm.DataDictionary;
+import dido.elsewhere.ema.consumer.EmaToJava;
 import dido.flow.KeyConsumer;
 import dido.flow.QuietlyCloseable;
 import dido.flow.SubscriptionOptions;

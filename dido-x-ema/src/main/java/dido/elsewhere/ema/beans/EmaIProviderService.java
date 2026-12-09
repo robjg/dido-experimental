@@ -1,5 +1,7 @@
-package dido.elsewhere.ema;
+package dido.elsewhere.ema.beans;
 
+import dido.elsewhere.ema.chain.LegacyChainProviderConfig;
+import dido.elsewhere.ema.DidoOmmIProvider;
 import dido.flow.QuietlyCloseable;
 import dido.table.DataTable;
 import org.slf4j.Logger;

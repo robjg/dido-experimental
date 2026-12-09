@@ -1,7 +1,12 @@
-package dido.elsewhere.ema;
+package dido.elsewhere.ema.beans;
 
 import dido.data.DataSchema;
 import dido.data.schema.SchemaAware;
+import dido.elsewhere.ema.chain.LegacyChainConsumerConfig;
+import dido.elsewhere.ema.DidoOmmConsumer;
+import dido.elsewhere.ema.DidoOmmConsumerClient;
+import dido.elsewhere.ema.DidoOmmConsumerConnection;
+import dido.elsewhere.ema.MarketPriceClient;
 import dido.flow.KeyPublisher;
 import dido.flow.KeyedDataConsumer;
 import dido.flow.QuietlyCloseable;

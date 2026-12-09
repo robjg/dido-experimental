@@ -9,6 +9,8 @@ import dido.data.DataSchema;
 import dido.data.DidoData;
 import dido.data.immutable.ArrayData;
 import dido.data.partial.PartialData;
+import dido.elsewhere.ema.consumer.DidoOmmData;
+import dido.elsewhere.ema.provider.DidoToOmm;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

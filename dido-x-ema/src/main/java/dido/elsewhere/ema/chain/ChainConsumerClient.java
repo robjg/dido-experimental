@@ -1,4 +1,4 @@
-package dido.elsewhere.ema;
+package dido.elsewhere.ema.chain;
 
 import com.refinitiv.ema.access.*;
 import org.slf4j.Logger;
@@ -7,7 +7,7 @@ import org.slf4j.LoggerFactory;
 import java.util.HashSet;
 import java.util.Set;
 
-class ChainConsumerClient implements OmmConsumerClient, AutoCloseable {
+public class ChainConsumerClient implements OmmConsumerClient, AutoCloseable {
 
     private static final Logger logger = LoggerFactory.getLogger(ChainConsumerClient.class);
 
@@ -21,14 +21,14 @@ class ChainConsumerClient implements OmmConsumerClient, AutoCloseable {
 
     private final Set<Long> handles = new HashSet<>();
 
-    ChainConsumerClient(OmmConsumer consumer, String serviceName,
+    public ChainConsumerClient(OmmConsumer consumer, String serviceName,
                         LegacyChainConsumer chainConsumer) {
         this.consumer = consumer;
         this.serviceName = serviceName;
         this.chainConsumer = chainConsumer;
     }
 
-    void subscribeChain(String chainName) {
+    public void subscribeChain(String chainName) {
 
         long handle = consumer.registerClient(reqMsg.clear()
                         .serviceName(serviceName)

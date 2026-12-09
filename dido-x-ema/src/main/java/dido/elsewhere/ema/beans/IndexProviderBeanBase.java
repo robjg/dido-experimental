@@ -1,4 +1,4 @@
-package dido.elsewhere.ema;
+package dido.elsewhere.ema.beans;
 
 public class IndexProviderBeanBase {
 

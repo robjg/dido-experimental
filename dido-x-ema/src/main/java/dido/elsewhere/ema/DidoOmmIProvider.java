@@ -5,6 +5,12 @@ import com.refinitiv.ema.rdm.DataDictionary;
 import com.refinitiv.ema.rdm.EmaRdm;
 import dido.data.DidoData;
 import dido.data.partial.PartialData;
+import dido.elsewhere.ema.chain.LegacyChainProvider;
+import dido.elsewhere.ema.chain.LegacyChainProviderConfig;
+import dido.elsewhere.ema.provider.DictionaryRequestProcessor;
+import dido.elsewhere.ema.provider.DidoToOmm;
+import dido.elsewhere.ema.provider.DirectoryRequestProcessor;
+import dido.elsewhere.ema.provider.SymbolListProcessor;
 import dido.flow.DidoSubscription;
 import dido.flow.KeyedDataConsumer;
 import dido.flow.QuietlyCloseable;
@@ -19,7 +25,7 @@ import java.util.function.Function;
 
 /**
  * Create an Omm Interactive Provider using the EMA library for providing
- * OMM MarketPrice price date to the Advanced Distribution Hub.
+ * OMM MarketPrice price data to the Advanced Distribution Hub.
  */
 public class DidoOmmIProvider implements OmmProviderClient {
 

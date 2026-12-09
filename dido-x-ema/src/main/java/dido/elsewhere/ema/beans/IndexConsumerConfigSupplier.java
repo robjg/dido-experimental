@@ -1,4 +1,7 @@
-package dido.elsewhere.ema;
+package dido.elsewhere.ema.beans;
+
+import dido.elsewhere.ema.chain.LegacyChainConsumerConfig;
+import dido.elsewhere.ema.chain.LegacyChainIndexConsumer;
 
 import java.util.function.Supplier;
 

@@ -6,6 +6,10 @@ import dido.data.DataSchema;
 import dido.data.DidoData;
 import dido.data.partial.PartialData;
 import dido.data.schema.SchemaAware;
+import dido.elsewhere.ema.chain.ChainConsumerClient;
+import dido.elsewhere.ema.chain.LegacyChainConsumer;
+import dido.elsewhere.ema.chain.LegacyChainConsumerConfig;
+import dido.elsewhere.ema.consumer.DidoOmmData;
 import dido.flow.KeyConsumer;
 import dido.flow.KeyPublisher;
 import dido.flow.KeyedDataConsumer;
@@ -21,6 +25,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+/**
+ * A client that will consume from an Omm Market Price Service. Used
+ * in conjunction with an {@link DidoOmmConsumer}.
+ * <p>
+ * The starting point is {@link #with()}
+ * </p>
+ */
 public class MarketPriceClient implements OmmConsumerClient {
 
     private static final Logger logger = LoggerFactory.getLogger(MarketPriceClient.class);

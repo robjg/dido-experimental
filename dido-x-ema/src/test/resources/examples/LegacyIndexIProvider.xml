@@ -13,12 +13,12 @@
                         <value value="${tickerTable.table}"/>
                     </table>
                     <legacyChain>
-                        <bean class="dido.elsewhere.ema.IndexProviderConfigSupplier"
+                        <lseg:provider-index
                               firstIndex="5" linkFieldFormat="LONGLINK%d"
                               prevLrName="LONGPREVLR" nextLrName="LONGNEXTLR"
                               refCountName="REF_COUNT"
                               chainNameFormat="Foo.%d" symbolsPerRecord="2">
-                        </bean>
+                        </lseg:provider-index>
                     </legacyChain>
                 </lseg:ema-iprovider>
             </jobs>

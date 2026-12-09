@@ -1,12 +1,20 @@
 <arooa:descriptor xmlns:arooa="http://rgordon.co.uk/oddjob/arooa"
                   prefix="lseg" namespace="oddjob:lseg">
     <conversions>
-        <arooa:conversion className="dido.elsewhere.ema.IndexConsumerConfigSupplier" methodName="get" arooaValue="true"/>
-        <arooa:conversion className="dido.elsewhere.ema.IndexProviderConfigSupplier" methodName="get" arooaValue="true"/>
+        <arooa:conversion className="dido.elsewhere.ema.beans.IndexConsumerConfigSupplier" methodName="get" arooaValue="true"/>
+        <arooa:conversion className="dido.elsewhere.ema.beans.IndexProviderConfigSupplier" methodName="get" arooaValue="true"/>
     </conversions>
+    <values>
+        <arooa:bean-def element='consumer-index'
+                        className='dido.elsewhere.ema.beans.IndexConsumerConfigSupplier'>
+        </arooa:bean-def>
+        <arooa:bean-def element='provider-index'
+                        className='dido.elsewhere.ema.beans.IndexProviderConfigSupplier'>
+        </arooa:bean-def>
+    </values>
     <components>
         <arooa:bean-def element='ema-consumer'
-                        className='dido.elsewhere.ema.EmaConsumerService'>
+                        className='dido.elsewhere.ema.beans.EmaConsumerService'>
             <properties>
                 <arooa:property name="configPath" type="ATTRIBUTE"/>
                 <arooa:property name="dictionaryDir" type="ATTRIBUTE"/>
@@ -17,14 +25,14 @@
             </annotations>
         </arooa:bean-def>
         <arooa:bean-def element='ema-client'
-                        className='dido.elsewhere.ema.MarketPriceClientService'>
+                        className='dido.elsewhere.ema.beans.MarketPriceClientService'>
             <annotations>
                 <arooa:annotation name="org.oddjob.framework.adapt.Start" method="start"/>
                 <arooa:annotation name="org.oddjob.framework.adapt.Stop" method="stop"/>
             </annotations>
         </arooa:bean-def>
         <arooa:bean-def element="ema-iprovider"
-                        className="dido.elsewhere.ema.EmaIProviderService">
+                        className="dido.elsewhere.ema.beans.EmaIProviderService">
             <properties>
                 <arooa:property name="configPath" type="ATTRIBUTE"/>
                 <arooa:property name="fieldDictionaryPath" type="ATTRIBUTE"/>
