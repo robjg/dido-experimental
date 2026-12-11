@@ -40,14 +40,22 @@ class LegacyChainIndexTest {
         legacyChainProvider.onKey("PEAR");
         legacyChainProvider.onKey("ORANGE");
 
-        Function<String, FieldList> loadedFieldList =
-                chainName -> {
-                    FieldList fieldList = legacyChainProvider.chainFor(chainName);
-                    return DidoEmaTestUtil.loadedFieldList(fieldList, dictionary);
-                };
 
         LegacyChainConsumer chainConsumer = LegacyChainIndexConsumer
                 .forDictionary(dictionary);
+        AtomicReference<Consumer<String>> consumerRef = new AtomicReference<>();
+
+        Function<String, FieldList> loadedFieldList =
+                chainName -> {
+                    FieldList fieldList = EmaFactory.createFieldList();
+                    legacyChainProvider.chainFor(chainName, fieldList,
+                            callback -> {
+                        callback.accept(fieldList);
+                                FieldList copy = DidoEmaTestUtil.loadedFieldList(fieldList, dictionary);
+                        chainConsumer.onChain(chainName, copy, consumerRef.get());
+                            });
+                    return DidoEmaTestUtil.loadedFieldList(fieldList, dictionary);
+                };
 
         Set<String> results = new HashSet<>();
 
@@ -63,15 +71,21 @@ class LegacyChainIndexTest {
             }
         })) {
 
-            AtomicReference<Consumer<String>> consumerRef = new AtomicReference<>();
             Consumer<String> consumer = chainName ->
                     chainConsumer.onChain(chainName, loadedFieldList.apply(chainName),
                     consumerRef.get());
             consumerRef.set(consumer);
 
             consumer.accept(chainConsumer.rootChainName());
+
+            assertThat(results, containsInAnyOrder("APPLE", "PEAR", "ORANGE"));
+
+            legacyChainProvider.onDelete("PEAR");
+
+            assertThat(results, containsInAnyOrder("APPLE", "ORANGE"));
         }
 
-        assertThat(results, containsInAnyOrder("APPLE", "PEAR", "ORANGE"));
+
+
     }
 }

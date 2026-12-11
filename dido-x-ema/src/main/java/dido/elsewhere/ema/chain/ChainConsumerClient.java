@@ -7,6 +7,9 @@ import org.slf4j.LoggerFactory;
 import java.util.HashSet;
 import java.util.Set;
 
+/**
+ * An Omm Client that updates a {@link LegacyChainConsumer} with information from Omm.
+ */
 public class ChainConsumerClient implements OmmConsumerClient, AutoCloseable {
 
     private static final Logger logger = LoggerFactory.getLogger(ChainConsumerClient.class);

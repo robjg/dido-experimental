@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+
 
 public class LegacyChainIndexProvider
         implements LegacyChainProvider {
@@ -27,11 +29,11 @@ public class LegacyChainIndexProvider
 
     private final int symbolsPerRecord;
 
-    private final FieldList fieldList = EmaFactory.createFieldList();
-
     private final List<FieldReady> fieldEntries;
 
-    private final Map<String, ChainRecord> chainRecords = new HashMap<>();
+    private final Map<String, ChainRecord> chainRecordsByChain = new HashMap<>();
+
+    private final Map<String, ChainRecord> chainRecordsBySymbol = new HashMap<>();
 
     private ChainRecord currentChain;
 
@@ -106,32 +108,36 @@ public class LegacyChainIndexProvider
         if (this.currentChain == null) {
             currentChain = new ChainRecord(helper.indexChainName(lastIndex++), null);
             logger.debug("Created first chain {}", currentChain.chainName);
-        }
-        else if (currentChain.size() == symbolsPerRecord) {
+        } else if (currentChain.size() == symbolsPerRecord) {
             String nextName = helper.indexChainName(lastIndex++);
-            currentChain.nextLr = nextName;
+            currentChain.setNextLr(nextName);
             currentChain = new ChainRecord(nextName, currentChain.chainName);
             logger.debug("Created new chain {}", currentChain.chainName);
         }
-
+        chainRecordsBySymbol.put(key, currentChain);
         currentChain.addSymbol(key);
     }
 
     @Override
     public void onDelete(String key) {
-
+        ChainRecord chainRecord = chainRecordsBySymbol.get(key);
+        if (chainRecord == null) {
+            return;
+        }
+        chainRecord.removeSymbol(key);
     }
 
+    @Override
+    public boolean containsChain(String chainName) {
+        return chainRecordsByChain.containsKey(chainName);
+    }
 
     @Override
-    public FieldList chainFor(String chainName) {
-        ChainRecord chainRecord = chainRecords.get(chainName);
-        if (chainRecord == null) {
-            return null;
-        }
-        else {
-            return chainRecord.toFieldList();
-        }
+    public void chainFor(String chainName, FieldList fieldList,
+                         Consumer<Consumer<FieldList>> updateConsumer) {
+        ChainRecord chainRecord = chainRecordsByChain.get(chainName);
+        chainRecord.updateConsumer = updateConsumer;
+        chainRecord.toFieldList(fieldList);
     }
 
     class ChainRecord {
@@ -146,17 +152,42 @@ public class LegacyChainIndexProvider
 
         private int nextN = 0;
 
+        private Consumer<Consumer<FieldList>> updateConsumer;
+
         ChainRecord(String chainName, String prevLr) {
             this.chainName = chainName;
             this.prevLr = prevLr;
-            chainRecords.put(chainName, this);
+            chainRecordsByChain.put(chainName, this);
         }
 
         void addSymbol(String symbol) {
             symbolToFid.put(symbol, fieldEntries.get(nextN++));
+            if (updateConsumer != null) {
+                updateConsumer.accept(
+                        this::toFieldList
+                );
+            }
         }
 
-        FieldList toFieldList() {
+        void removeSymbol(String symbol) {
+            symbolToFid.remove(symbol);
+            if (updateConsumer != null) {
+                updateConsumer.accept(
+                        this::toFieldList
+                );
+            }
+        }
+
+        void setNextLr(String nextLr) {
+            this.nextLr = nextLr;
+            if (updateConsumer != null) {
+                updateConsumer.accept(
+                        this::toFieldList
+                );
+            }
+        }
+
+        void toFieldList(FieldList fieldList) {
 
             fieldList.clear();
             if (prevLr != null) {
@@ -171,8 +202,6 @@ public class LegacyChainIndexProvider
                 fieldList.add(entry.getValue().ascii(entry.getKey()));
             }
             fieldList.add(refCountField.integer(symbolToFid.size()));
-
-            return fieldList;
         }
 
         int size() {
@@ -180,7 +209,9 @@ public class LegacyChainIndexProvider
         }
     }
 
-    /** Wraps a Fid and FieldEntry ready to be populated and sent */
+    /**
+     * Wraps a Fid and FieldEntry ready to be populated and sent
+     */
     record FieldReady(int fid, FieldEntry fieldEntry) {
 
         FieldEntry ascii(String ascii) {

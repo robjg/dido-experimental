@@ -22,7 +22,7 @@ import java.util.function.Function;
 /**
  * Provides a mapping of {@link DidoData} to an OMM {@link FieldList}.
  */
-public class DidoToOmm implements Function<DidoData, FieldList> {
+public class DidoToOmm {
 
     private static final Logger logger = LoggerFactory.getLogger(DidoToOmm.class);
 
@@ -80,27 +80,21 @@ public class DidoToOmm implements Function<DidoData, FieldList> {
         return new DidoToOmm(fieldEntries);
     }
 
-    @Override
-    public FieldList apply(DidoData didoData) {
+    public void populate(DidoData didoData, FieldList fieldList) {
         fieldList.clear();
         for (Map.Entry<Integer, Function<DidoData, FieldEntry>> entry : fieldEntries.entrySet()) {
-            Function<DidoData, FieldEntry> creator =  entry.getValue();
+            Function<DidoData, FieldEntry> creator = entry.getValue();
             fieldList.add(creator.apply(didoData));
         }
-        return fieldList;
     }
 
-    public Function<PartialData, FieldList> partialDataFunction() {
+    public void partial(PartialData partialData, FieldList fieldList) {
 
-        return partialData -> {
-
-            FieldList fieldList = EmaFactory.createFieldList();
-            for (int i = partialData.firstIndex(); i != 0; i = partialData.nextIndex(i)) {
-                Function<DidoData, FieldEntry> creator = fieldEntries.get(i);
-                fieldList.add(creator.apply(partialData.getData()));
-            }
-            return fieldList;
-        };
+        fieldList.clear();
+        for (int i = partialData.firstIndex(); i != 0; i = partialData.nextIndex(i)) {
+            Function<DidoData, FieldEntry> creator = fieldEntries.get(i);
+            fieldList.add(creator.apply(partialData.getData()));
+        }
     }
 
 
@@ -235,8 +229,7 @@ public class DidoToOmm implements Function<DidoData, FieldList> {
 
             if (getter.has(data)) {
                 return fieldEntry.ascii(fieldId, getter.getString(data));
-            }
-            else {
+            } else {
                 return fieldEntry.codeAscii(fieldId);
             }
         }

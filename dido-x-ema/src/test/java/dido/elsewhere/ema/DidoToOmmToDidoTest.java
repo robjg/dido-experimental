@@ -1,9 +1,6 @@
 package dido.elsewhere.ema;
 
-import com.refinitiv.ema.access.Data;
-import com.refinitiv.ema.access.DataType;
-import com.refinitiv.ema.access.FieldEntry;
-import com.refinitiv.ema.access.FieldList;
+import com.refinitiv.ema.access.*;
 import com.refinitiv.ema.rdm.DataDictionary;
 import dido.data.DataSchema;
 import dido.data.DidoData;
@@ -38,7 +35,9 @@ class DidoToOmmToDidoTest {
 
         DidoToOmm test = DidoToOmm.forSchema(data.getSchema(), dictionary);
 
-        FieldList fieldList = test.apply(data);
+        FieldList fieldList = EmaFactory.createFieldList();
+
+        test.populate(data, fieldList);
 
         FieldList flDec = DidoEmaTestUtil.loadedFieldList(fieldList, dictionary);
 
@@ -99,8 +98,9 @@ class DidoToOmmToDidoTest {
 
         DidoToOmm test = DidoToOmm.forSchema(data.getSchema(), dictionary);
         PartialData partial = PartialData.of(data, 3);
-        FieldList fieldList = test.partialDataFunction().apply(
-                partial);
+
+        FieldList fieldList = EmaFactory.createFieldList();
+        test.partial(partial, fieldList);
 
         FieldList flDec = DidoEmaTestUtil.loadedFieldList(fieldList, dictionary);
 
@@ -140,7 +140,9 @@ class DidoToOmmToDidoTest {
 
         DidoToOmm test = DidoToOmm.forSchema(data.getSchema(), dictionary);
 
-        FieldList fieldList = test.apply(data);
+        FieldList fieldList = EmaFactory.createFieldList();
+
+        test.populate(data, fieldList);
 
         FieldList flDec = DidoEmaTestUtil.loadedFieldList(fieldList, dictionary);
 

@@ -5,6 +5,7 @@ import com.refinitiv.ema.rdm.DataDictionary;
 import com.refinitiv.ema.rdm.EmaRdm;
 import dido.data.DidoData;
 import dido.data.partial.PartialData;
+import dido.elsewhere.ema.chain.ChainProviderClient;
 import dido.elsewhere.ema.chain.LegacyChainProvider;
 import dido.elsewhere.ema.chain.LegacyChainProviderConfig;
 import dido.elsewhere.ema.provider.DictionaryRequestProcessor;
@@ -21,7 +22,6 @@ import org.slf4j.LoggerFactory;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.Map;
-import java.util.function.Function;
 
 /**
  * Create an Omm Interactive Provider using the EMA library for providing
@@ -51,13 +51,15 @@ public class DidoOmmIProvider implements OmmProviderClient {
 
     private final UpdateMsg updateMsg;
 
+    private final FieldList fieldList;
+
     private final DataTable<String> dataTable;
 
     private final DirectoryRequestProcessor directoryRequestProcessor;
 
     private final SymbolListProcessor symbolListProcessor;
 
-    private final LegacyChainProvider legacyChain;
+    private final ChainProviderClient legacyChain;
 
     public DidoOmmIProvider(String serviceName,
                             DataDictionary dataDictionary,
@@ -69,7 +71,16 @@ public class DidoOmmIProvider implements OmmProviderClient {
         this.refreshMsg = EmaFactory.createRefreshMsg();
         this.statusMsg = EmaFactory.createStatusMsg();
         this.updateMsg = EmaFactory.createUpdateMsg();
-        this.legacyChain = legacyChain;
+        this.fieldList = EmaFactory.createFieldList();
+        if (legacyChain == null) {
+            this.legacyChain = null;
+        } else {
+            this.legacyChain = new ChainProviderClient(legacyChain,
+                    refreshMsg,
+                    statusMsg,
+                    updateMsg,
+                    fieldList);
+        }
         this.dictionaryRequestProcessor = new DictionaryRequestProcessor(
                 dataDictionary, refreshMsg);
         this.symbolListProcessor = new SymbolListProcessor(
@@ -272,8 +283,10 @@ public class DidoOmmIProvider implements OmmProviderClient {
             logger.warn("Closing unknown handle {}", handle);
             return;
         }
-
         String name = refreshMsg.name();
+        if (legacyChain != null && legacyChain.maybeClose(name, handle)) {
+            return;
+        }
         Set<Long> keyHandles = this.handles.get(name);
         if (keyHandles == null) {
             logger.info("Unknown key {}", name);
@@ -281,8 +294,7 @@ public class DidoOmmIProvider implements OmmProviderClient {
         }
         if (keyHandles.remove(handle)) {
             return;
-        }
-        else {
+        } else {
             logger.info("Unknown handle {}", handle);
         }
     }
@@ -323,7 +335,6 @@ public class DidoOmmIProvider implements OmmProviderClient {
     }
 
 
-
     void processMarketPriceRequest(ReqMsg reqMsg, OmmProviderEvent event) {
 
         if (!logins.contains(event.clientHandle())) {
@@ -360,25 +371,21 @@ public class DidoOmmIProvider implements OmmProviderClient {
             return;
         }
 
+        if (legacyChain != null && legacyChain.maybeProcess(reqMsg, event)) {
+            return;
+        }
+
         handles.computeIfAbsent(symbolName, k -> new HashSet<>())
                 .add(handle);
 
-        FieldList fieldList = null;
-        if (legacyChain != null) {
-            fieldList = legacyChain.chainFor(symbolName);
+        DidoData data = dataTable.get(symbolName);
+
+        if (data == null) {
+            logger.info("No data with key {}", symbolName);
+            return;
         }
 
-        if (fieldList == null) {
-
-            DidoData data = dataTable.get(symbolName);
-
-            if (data == null) {
-                logger.info("No data with key {}", symbolName);
-                return;
-            }
-
-            fieldList = didoToOmm.apply(data);
-        }
+        didoToOmm.populate(data, fieldList);
 
         logger.info("Processing Market Price request {}", reqMsg);
 
@@ -410,9 +417,6 @@ public class DidoOmmIProvider implements OmmProviderClient {
 
         private final OmmProvider provider;
 
-        private final Function<PartialData, FieldList> partialDataFunction =
-                didoToOmm.partialDataFunction();
-
         DataForwarder(OmmProvider provider) {
             this.provider = provider;
         }
@@ -425,7 +429,7 @@ public class DidoOmmIProvider implements OmmProviderClient {
                 return;
             }
 
-            FieldList fieldList = didoToOmm.apply(data);
+            didoToOmm.populate(data, fieldList);
 
             sendRefresh(key, clients, fieldList);
         }
@@ -438,7 +442,7 @@ public class DidoOmmIProvider implements OmmProviderClient {
                 return;
             }
 
-            FieldList fieldList = partialDataFunction.apply(partial);
+            didoToOmm.partial(partial, fieldList);
 
             sendUpdate(key, clients, fieldList);
         }
@@ -494,7 +498,7 @@ public class DidoOmmIProvider implements OmmProviderClient {
                 try {
                     provider.submit(updateMsg, client);
                 } catch (Exception e) {
-                    logger.error("Failed to send {}", key, e);
+                    logger.error("Failed to send {} to handle {}", key, client, e);
                 }
             }
         }
