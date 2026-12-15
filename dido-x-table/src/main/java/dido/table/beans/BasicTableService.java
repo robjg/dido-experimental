@@ -4,6 +4,7 @@ import dido.data.DataSchema;
 import dido.data.DidoData;
 import dido.data.partial.PartialData;
 import dido.data.schema.SchemaAware;
+import dido.flow.DidoSubscription;
 import dido.flow.KeyedDataEvent;
 import dido.flow.KeyedDataConsumer;
 import dido.flow.util.KeyUtil;
@@ -14,6 +15,10 @@ import org.slf4j.LoggerFactory;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+/**
+ *
+ * @param <K>
+ */
 public class BasicTableService<K extends Comparable<K>>
         implements KeyedDataConsumer<K>, Consumer<Object>, SchemaAware {
 
@@ -26,6 +31,10 @@ public class BasicTableService<K extends Comparable<K>>
     private Function<? super DidoData, ? extends K> keyExtractor;
 
     private DataSchema schema;
+
+    private Consumer<? super DidoData> to;
+
+    private DidoSubscription subscription;
 
     @Override
     public void setSchema(DataSchema schema) {
@@ -46,16 +55,44 @@ public class BasicTableService<K extends Comparable<K>>
         if (keyExtractor == null) {
             keyExtractor = KeyUtil.fromFirstField(schema);
         }
+
+        if (to != null) {
+
+            subscription = table.subscribeKeyedData(new KeyedDataConsumer<>() {
+                @Override
+                public void onData(K key, DidoData data) {
+                    to.accept(data);
+                }
+
+                @Override
+                public void onPartial(K key, PartialData partial) {
+                    to.accept(partial.getData());
+                }
+
+                @Override
+                public void onDelete(K key) {
+                }
+            });
+
+            if (to instanceof SchemaAware schemaAware) {
+                schemaAware.setSchema(subscription.getSchema());
+            }
+        }
     }
 
-
     public void start() {
-
+        // Everything happens when schema set.
+        if (schema == null) {
+            logger.info("Wait for a schema.");
+        }
     }
 
     public void stop() {
-
-        // nothing to do. Table won't be destroyed until reset.
+        if (subscription != null) {
+            subscription.close();
+            subscription = null;
+        }
+        // Table won't be destroyed until reset.
     }
 
     public void reset() {
@@ -136,6 +173,14 @@ public class BasicTableService<K extends Comparable<K>>
 
     public void setKeyExtractor(Function<? super DidoData, ? extends K> keyExtractor) {
         this.keyExtractor = keyExtractor;
+    }
+
+    public Consumer<? super DidoData> getTo() {
+        return to;
+    }
+
+    public void setTo(Consumer<? super DidoData> to) {
+        this.to = to;
     }
 
     @Override

@@ -25,6 +25,19 @@ Pear,7,22.1]]></buffer>
                     </from>
                 </dido:data-in>
                 <dido:table id="table" xmlns:dido="oddjob:dido"/>
+                <dido:data-out xmlns:dido="oddjob:dido">
+                    <how>
+                        <dido:csv-out withHeader="true">
+                        </dido:csv-out>
+                    </how>
+                    <to>
+                        <identify id="results">
+                            <value>
+                                <buffer/>
+                            </value>
+                        </identify>
+                    </to>
+                </dido:data-out>
             </of>
         </bus:bus>
     </job>

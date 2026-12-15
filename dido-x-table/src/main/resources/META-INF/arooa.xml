@@ -2,6 +2,10 @@
                   prefix="dido" namespace="oddjob:dido">
     <components>
         <arooa:bean-def element='table'
-                        className='dido.table.beans.BasicTableService'/>
+                        className='dido.table.beans.BasicTableService'>
+            <properties>
+                <arooa:property annotation="org.oddjob.beanbus.Destination" name="to"/>
+            </properties>
+        </arooa:bean-def>
     </components>
 </arooa:descriptor>

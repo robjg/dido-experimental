@@ -29,7 +29,7 @@ public class DataTableBasic<K extends Comparable<K>>
 
     DataTableBasic(DataSchema fromSchema) {
         this.dataHelper = MutableDataHelper.forSchema(fromSchema);
-        this.dataSubscribers = new KeyedDataSubscribers<>(fromSchema);
+        this.dataSubscribers = new KeyedDataSubscribers<>(dataHelper.getSchema());
         this.keySubscribers = new KeySubscribers<>();
     }
 

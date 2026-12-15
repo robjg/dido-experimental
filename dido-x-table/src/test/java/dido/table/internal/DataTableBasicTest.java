@@ -2,6 +2,7 @@ package dido.table.internal;
 
 import dido.data.DataSchema;
 import dido.data.DidoData;
+import dido.data.mutable.MutableArrayData;
 import dido.data.partial.PartialData;
 import dido.data.schema.SubSchema;
 import dido.flow.*;
@@ -61,6 +62,7 @@ class DataTableBasicTest {
                 .build();
 
         DataTableBasic<Integer> test = DataTableBasic.forSchema(schema);
+        assertThat(test.getSchema(), instanceOf(MutableArrayData.ArrayDataSchema.class));
 
         DidoDataConsumer didoSubscriber = SubscriberUtil.didoSubscriberFrom(
                 test, schema);
@@ -119,7 +121,9 @@ class DataTableBasicTest {
         keyRecorder.results.clear();
 
         DataRecorder dataRecorder = new DataRecorder();
-        QuietlyCloseable close = test.subscribeKeyedData(dataRecorder, SubscriptionOptions.of().delta());
+        DidoSubscription close = test.subscribeKeyedData(dataRecorder, SubscriptionOptions.of().delta());
+
+        assertThat(close.getSchema(), instanceOf(MutableArrayData.ArrayDataSchema.class));
 
         didoSubscriber.onData(DidoData.withSchema(schema).of(2, "Pear", 14));
 

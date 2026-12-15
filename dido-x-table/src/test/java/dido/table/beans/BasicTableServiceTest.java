@@ -42,6 +42,12 @@ class BasicTableServiceTest {
 
         assertThat(actual, is(expected));
 
+        String results = lookup.lookup("results", String.class);
+        assertThat(results, is("Fruit,Qty,Price" + System.lineSeparator() +
+                "Apple,5,27.2" + System.lineSeparator() +
+                "Orange,10,31.6" + System.lineSeparator() +
+                "Pear,7,22.1" + System.lineSeparator()));
+
         Resettable resettable = lookup.lookup("bus", Resettable.class);
 
         resettable.hardReset();
