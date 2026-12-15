@@ -7,5 +7,8 @@
                 <arooa:property annotation="org.oddjob.beanbus.Destination" name="to"/>
             </properties>
         </arooa:bean-def>
+        <arooa:bean-def element='table-view'
+                        className='dido.table.beans.TableViewService'>
+        </arooa:bean-def>
     </components>
 </arooa:descriptor>

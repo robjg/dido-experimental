@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<oddjob id="oddjob">
+    <job>
+        <sequential>
+            <jobs>
+                <oddjob file="${oddjob.dir}/DataTableExample.xml" id="table-example"/>
+                <folder>
+                    <jobs>
+                        <dido:table-view xmlns:dido="oddjob:dido">
+                            <table>
+                                <value value="${table-example/table.table}"/>
+                            </table>
+                        </dido:table-view>
+                    </jobs>
+                </folder>
+            </jobs>
+        </sequential>
+    </job>
+</oddjob>
