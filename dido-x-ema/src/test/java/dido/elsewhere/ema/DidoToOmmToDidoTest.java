@@ -21,17 +21,18 @@ class DidoToOmmToDidoTest {
 
     private static final Logger logger = LoggerFactory.getLogger(DidoToOmmToDidoTest.class);
 
-    @Test
-    void create() {
+    DataDictionary dictionary = DidoEmaTestUtil.stanadardDictionary();
 
-        DidoData data = ArrayData.builder()
-                .withString("TRD_RIC", "APP")
-                .withString("SRC_SYMB", "Apple")
-                .withDouble("BID", 23.4)
-                .withInt("BIDSIZE", 10)
-                .build();
+    DidoData data = ArrayData.builder()
+            .withString("TRD_RIC", "APP")
+            .withString("SRC_SYMB", "Apple")
+            .withDouble("BID", 23.4)
+            .withDouble("ASK", 25.9)
+            .withInt("BIDSIZE", 10)
+            .withInt("ASKSIZE", 20)
+            .build();
 
-        DataDictionary dictionary = DidoEmaTestUtil.stanadardDictionary();
+    FieldList createFieldList() {
 
         DidoToOmm test = DidoToOmm.forSchema(data.getSchema(), dictionary);
 
@@ -39,10 +40,17 @@ class DidoToOmmToDidoTest {
 
         test.populate(data, fieldList);
 
-        FieldList flDec = DidoEmaTestUtil.loadedFieldList(fieldList, dictionary);
+        return DidoEmaTestUtil.loadedFieldList(fieldList, dictionary);
 
-        logger.info("** Field List:");
-        logger.info(fieldList.toString(dictionary));
+    }
+
+    @Test
+    void createAndBackPartialSchema() {
+
+        FieldList flDec = createFieldList();
+
+        logger.info("** Field List Decoded:");
+        logger.info(flDec.toString());
 
         List<FieldEntry> fieldEntries = DidoEmaTestUtil.fieldEntriesFrom(flDec);
 
@@ -64,7 +72,7 @@ class DidoToOmmToDidoTest {
         assertThat(f2.loadType(), is(DataType.DataTypes.REAL));
         assertThat(f2.real().asDouble(), is(23.4));
 
-        FieldEntry f3 = fieldEntries.get(3);
+        FieldEntry f3 = fieldEntries.get(4);
 
         assertThat(f3.name(), is("BIDSIZE"));
         assertThat(f3.loadType(), is(DataType.DataTypes.REAL));
@@ -75,6 +83,7 @@ class DidoToOmmToDidoTest {
 
         DidoOmmData didoOmmData = DidoOmmData.with()
                 .partialSchema(DataSchema.builder()
+                        .addNamed("ASKSIZE", int.class)
                         .addNamed("BIDSIZE", int.class)
                         .build())
                 .of(dictionary, flDec);
@@ -82,6 +91,32 @@ class DidoToOmmToDidoTest {
         DidoData copy = didoOmmData.data(flDec);
 
         assertThat(copy, is(data));
+    }
+
+    @Test
+    void backFullSchema() {
+
+        FieldList flDec = createFieldList();
+
+        // Back to DidoData
+
+        DataSchema bidSchema = DataSchema.builder()
+                .addNamed("BIDSIZE", int.class)
+                .addNamed("BID", double.class)
+                .addNamed("SRC_SYMB", String.class)
+                .addNamed("TRD_RIC", String.class)
+                .build();
+
+        DidoOmmData didoOmmData = DidoOmmData.with()
+                .schema(bidSchema)
+                .of(dictionary, flDec);
+
+        DidoData copy = didoOmmData.data(flDec);
+
+        DidoData expected = DidoData.withSchema(bidSchema)
+                .of(10, 23.4, "Apple", "APP");
+
+        assertThat(copy, is(expected));
     }
 
     @Test
@@ -93,8 +128,6 @@ class DidoToOmmToDidoTest {
                 .withDouble("BID", 23.4)
                 .withInt("BIDSIZE", 10)
                 .build();
-
-        DataDictionary dictionary = DidoEmaTestUtil.stanadardDictionary();
 
         DidoToOmm test = DidoToOmm.forSchema(data.getSchema(), dictionary);
         PartialData partial = PartialData.of(data, 3);

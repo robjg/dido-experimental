@@ -36,9 +36,31 @@ public class DidoOmmData implements HasSchema {
 
     private final Map<Integer, Integer> fidMap;
 
+    private final Data data;
+
     DidoOmmData(Schema schema, Map<Integer, Integer> fidMap) {
         this.schema = schema;
         this.fidMap = fidMap;
+        this.data = new Data(new FieldEntry[schema.lastIndex()]);
+    }
+
+    class Data extends AbstractData {
+
+        private final FieldEntry[] fields;
+
+        Data(FieldEntry[] fields) {
+            this.fields = fields;
+        }
+
+        @Override
+        public DataSchema getSchema() {
+            return schema;
+        }
+
+        @Override
+        public Object getAt(int index) {
+            return schema.getters[index - 1].get(this);
+        }
     }
 
     public static class Settings {
@@ -175,34 +197,28 @@ public class DidoOmmData implements HasSchema {
 
     public DidoData data(FieldList fieldEntries) {
 
-        int size = fieldEntries.size();
-        FieldEntry[] entries = new FieldEntry[size];
-        int i = 0;
         for (FieldEntry fieldEntry : fieldEntries) {
-
-            entries[i++] = fieldEntry;
+            Integer fieldIndex = fidMap.get(fieldEntry.fieldId());
+            if (fieldIndex == null) {
+                // when we provide a full schema with fields missing.
+                continue;
+            }
+            data.fields[fieldIndex - 1] = fieldEntry;
         }
 
-        return data(entries);
-    }
-
-    public DidoData data(FieldEntry[] entries) {
-        return new Data(entries);
+        return data;
     }
 
     public PartialData partial(FieldList fieldEntries) {
 
         int size = fieldEntries.size();
-        FieldEntry[] entries = new FieldEntry[schema.lastIndex()];
         int[] indices = new int[size];
         int i = 0;
         for (FieldEntry fieldEntry : fieldEntries) {
             int fieldIndex = fidMap.get(fieldEntry.fieldId());
             indices[i++] = fieldIndex;
-            entries[fieldIndex - 1] = fieldEntry;
+            data.fields[fieldIndex - 1] = fieldEntry;
         }
-
-        DidoData data = data(entries);
 
         return PartialData.from(data).withIndices(indices);
     }
@@ -245,27 +261,6 @@ public class DidoOmmData implements HasSchema {
             }
             return getters[index - 1];
         }
-    }
-
-    class Data extends AbstractData {
-
-        private final FieldEntry[] fields;
-
-        Data(FieldEntry[] fields) {
-            this.fields = fields;
-        }
-
-        @Override
-        public DataSchema getSchema() {
-            return schema;
-        }
-
-        @Override
-        public Object getAt(int index) {
-            return schema.getters[index - 1].get(this);
-        }
-
-
     }
 
     static SchemaField schemaField(DictionaryEntry dictionaryEntry,

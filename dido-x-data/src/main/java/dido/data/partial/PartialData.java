@@ -22,6 +22,10 @@ public interface PartialData extends IndexSequence {
         }
     }
 
+    static PartialData copy(PartialData from) {
+        return of(from.getData(), from.getIndices());
+    }
+
     static String toString(PartialData partial) {
         StringBuilder sb = new StringBuilder(partial.lastIndex() * 16);
         sb.append('{');

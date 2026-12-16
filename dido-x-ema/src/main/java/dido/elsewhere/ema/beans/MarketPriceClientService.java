@@ -67,8 +67,6 @@ public class MarketPriceClientService {
      */
     private LegacyChainConsumerConfig legacyChain;
 
-    private SchemaAware schemaAware;
-
     private Runnable started;
 
     /**
@@ -179,14 +177,6 @@ public class MarketPriceClientService {
 
     public void setLegacyChain(LegacyChainConsumerConfig legacyChain) {
         this.legacyChain = legacyChain;
-    }
-
-    public SchemaAware getSchemaAware() {
-        return schemaAware;
-    }
-
-    public void setSchemaAware(SchemaAware schemaAware) {
-        this.schemaAware = schemaAware;
     }
 
     public Runnable getStarted() {

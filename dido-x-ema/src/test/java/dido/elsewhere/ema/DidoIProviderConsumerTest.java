@@ -8,6 +8,8 @@ import dido.data.partial.PartialData;
 import dido.flow.KeyPublisher;
 import dido.flow.KeyedDataEvent;
 import dido.flow.QuietlyCloseable;
+import dido.flow.sync.BlockingHandover;
+import dido.flow.sync.Handover;
 import dido.table.internal.ConcurrentTableBasic;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
@@ -89,9 +91,11 @@ public class DidoIProviderConsumerTest {
                      .host("localhost:" + port)
                      .configPath(consumerConfigPath)
                      .started(latch1::countDown)
-                     .start()
-)
-        {
+                     .start();
+
+             Handover<String> handover = BlockingHandover.to(KeyedDataEvent.asKeyedDataConsumer(queue::add))
+
+        ) {
             latch1.await();
 
             CountDownLatch latch2 = new CountDownLatch(1);
@@ -101,7 +105,7 @@ public class DidoIProviderConsumerTest {
                     .schema(SCHEMA)
                     .keyPublisher(table)
                     .started(latch2::countDown)
-                    .to(KeyedDataEvent.asKeyedDataConsumer(queue::add));
+                    .to(handover);
 
             try (QuietlyCloseable clientClose = consumerConnection.register(marketPriceClient)) {
 
@@ -180,9 +184,10 @@ public class DidoIProviderConsumerTest {
                      .host("localhost:" + port)
                      .configPath(consumerConfigPath)
                      .started(latch1::countDown)
-                     .start()
-        )
-        {
+                     .start();
+
+             Handover<String> handover = BlockingHandover.to(KeyedDataEvent.asKeyedDataConsumer(queue::add))
+        ) {
             latch1.await();
 
             CountDownLatch latch2 = new CountDownLatch(1);
@@ -190,9 +195,9 @@ public class DidoIProviderConsumerTest {
             DidoOmmConsumerClient marketPriceClient = MarketPriceClient.with()
                     .serviceName("DIRECT_FEED")
                     .schema(SCHEMA)
-                    .keyPublisher(KeyPublisher.of("IBM.N","APPL.OQ","MSFT.OQ"))
+                    .keyPublisher(KeyPublisher.of("IBM.N", "APPL.OQ", "MSFT.OQ"))
                     .started(latch2::countDown)
-                    .to(KeyedDataEvent.asKeyedDataConsumer(queue::add));
+                    .to(handover);
 
             try (QuietlyCloseable clientClose = consumerConnection.register(marketPriceClient)) {
 

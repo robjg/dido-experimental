@@ -28,8 +28,6 @@ public class DidoToOmm {
 
     private final Map<Integer, Function<DidoData, FieldEntry>> fieldEntries;
 
-    private final FieldList fieldList = EmaFactory.createFieldList();
-
     private DidoToOmm(Map<Integer, Function<DidoData, FieldEntry>> fieldEntries) {
         this.fieldEntries = fieldEntries;
     }
