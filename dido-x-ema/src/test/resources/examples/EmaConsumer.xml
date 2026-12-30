@@ -3,8 +3,13 @@
     <job>
         <cascade>
             <jobs>
+                <properties>
+                    <values>
+                        <value key="provider.port" value="14002"/>
+                    </values>
+                </properties>
                 <lseg:ema-consumer configPath="${oddjob.dir}/../config/EmaConfigConsumer.xml"
-                                   host="localhost:14002" id="consumer" xmlns:lseg="oddjob:lseg">
+                                   host="localhost:${provider.port}" id="consumer" xmlns:lseg="oddjob:lseg">
                 </lseg:ema-consumer>
                 <bus:bus xmlns:bus="oddjob:beanbus">
                     <of>

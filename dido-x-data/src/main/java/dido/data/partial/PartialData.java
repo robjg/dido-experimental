@@ -23,7 +23,7 @@ public interface PartialData extends IndexSequence {
     }
 
     static PartialData copy(PartialData from) {
-        return of(from.getData(), from.getIndices());
+        return of(DidoData.copy(from.getData()), from.getIndices().clone());
     }
 
     static String toString(PartialData partial) {

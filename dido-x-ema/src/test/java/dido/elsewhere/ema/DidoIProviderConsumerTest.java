@@ -9,14 +9,11 @@ import dido.flow.KeyPublisher;
 import dido.flow.KeyedDataEvent;
 import dido.flow.QuietlyCloseable;
 import dido.flow.sync.BlockingHandover;
-import dido.flow.sync.Handover;
 import dido.table.internal.ConcurrentTableBasic;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.net.ServerSocket;
 import java.nio.file.Path;
 import java.util.LinkedList;
 import java.util.List;
@@ -76,7 +73,7 @@ public class DidoIProviderConsumerTest {
 
         Queue<KeyedDataEvent<String>> expected = new LinkedList<>(List.of(e1, e2, e3, e4, e5));
 
-        int port = freePort();
+        int port = DidoEmaTestUtil.freePort();
 
         CountDownLatch latch1 = new CountDownLatch(1);
 
@@ -93,16 +90,17 @@ public class DidoIProviderConsumerTest {
                      .started(latch1::countDown)
                      .start();
 
-             Handover<String> handover = BlockingHandover.to(KeyedDataEvent.asKeyedDataConsumer(queue::add))
-
         ) {
             latch1.await();
+
+            BlockingHandover<String> handover = BlockingHandover.to(KeyedDataEvent.asKeyedDataConsumer(queue::add));
 
             CountDownLatch latch2 = new CountDownLatch(1);
 
             DidoOmmConsumerClient marketPriceClient = MarketPriceClient.with()
                     .serviceName("DIRECT_FEED")
                     .schema(SCHEMA)
+                    .schemaAware(handover)
                     .keyPublisher(table)
                     .started(latch2::countDown)
                     .to(handover);
@@ -169,7 +167,7 @@ public class DidoIProviderConsumerTest {
 
         Queue<KeyedDataEvent<String>> expected = new LinkedList<>(List.of(e1, e2, e3, e4, e5));
 
-        int port = freePort();
+        int port = DidoEmaTestUtil.freePort();
 
         CountDownLatch latch1 = new CountDownLatch(1);
 
@@ -186,15 +184,17 @@ public class DidoIProviderConsumerTest {
                      .started(latch1::countDown)
                      .start();
 
-             Handover<String> handover = BlockingHandover.to(KeyedDataEvent.asKeyedDataConsumer(queue::add))
         ) {
             latch1.await();
+
+            BlockingHandover<String> handover = BlockingHandover.to(KeyedDataEvent.asKeyedDataConsumer(queue::add));
 
             CountDownLatch latch2 = new CountDownLatch(1);
 
             DidoOmmConsumerClient marketPriceClient = MarketPriceClient.with()
                     .serviceName("DIRECT_FEED")
                     .schema(SCHEMA)
+                    .schemaAware(handover)
                     .keyPublisher(KeyPublisher.of("IBM.N", "APPL.OQ", "MSFT.OQ"))
                     .started(latch2::countDown)
                     .to(handover);
@@ -236,13 +236,7 @@ public class DidoIProviderConsumerTest {
         }
     }
 
-    int freePort() throws IOException {
-        try (
-                ServerSocket socket = new ServerSocket(0);
-        ) {
-            return socket.getLocalPort();
-        }
-    }
+
 
 
 }

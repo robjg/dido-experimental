@@ -3,11 +3,17 @@
     <job>
         <sequential>
             <jobs>
+                <properties>
+                    <values>
+                        <value key="provider.port" value="14002"/>
+                    </values>
+                </properties>
                 <bean class="dido.elsewhere.ema.TickingTableService" id="tickerTable"/>
                 <lseg:ema-iprovider
                         fieldDictionaryPath="${oddjob.dir}/../dictionary/RDMFieldDictionary"
                         enumTypeDictionaryPath="${oddjob.dir}/../dictionary/enumtype.def"
                         configPath="${oddjob.dir}/../config/EmaConfigIProvider.xml"
+                        port="${provider.port}"
                         xmlns:lseg="oddjob:lseg">
                     <table>
                         <value value="${tickerTable.table}"/>

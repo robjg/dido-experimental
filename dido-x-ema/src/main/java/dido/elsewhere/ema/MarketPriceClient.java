@@ -10,10 +10,7 @@ import dido.elsewhere.ema.chain.ChainConsumerClient;
 import dido.elsewhere.ema.chain.LegacyChainConsumer;
 import dido.elsewhere.ema.chain.LegacyChainConsumerConfig;
 import dido.elsewhere.ema.consumer.DidoOmmData;
-import dido.flow.KeyConsumer;
-import dido.flow.KeyPublisher;
-import dido.flow.KeyedDataConsumer;
-import dido.flow.QuietlyCloseable;
+import dido.flow.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -270,6 +267,59 @@ public class MarketPriceClient implements OmmConsumerClient {
         }
     }
 
+    interface DidoOmmManager {
+
+        DidoData onFieldList(FieldList fieldList);
+
+        PartialData onPartialFieldList(FieldList fieldList);
+    }
+
+    // No or partial schema, we need to wait for a field
+    // list at the moment. There's now way of knowing from
+    // a directory what fields a service provides.
+    static class DidoOmmManagerUnknown implements DidoOmmManager {
+
+        private final Function<FieldList, DidoOmmData> didoOmmDataFunction;
+
+        private volatile DidoOmmData didoOmmData;
+
+        DidoOmmManagerUnknown(Function<FieldList, DidoOmmData> didoOmmDataFunction) {
+            this.didoOmmDataFunction = didoOmmDataFunction;
+        }
+
+        @Override
+        public DidoData onFieldList(FieldList fieldList) {
+            if (didoOmmData == null) {
+                didoOmmData = didoOmmDataFunction.apply(fieldList);
+            }
+            return didoOmmData.data(fieldList);
+        }
+
+        @Override
+        public PartialData onPartialFieldList(FieldList fieldList) {
+            return didoOmmData.partial(fieldList);
+        }
+    }
+
+    static class DidoOmmManagerKnown implements DidoOmmManager {
+
+        private final DidoOmmData didoOmmData;
+
+        DidoOmmManagerKnown(DidoOmmData didoOmmData) {
+            this.didoOmmData = didoOmmData;
+        }
+
+        @Override
+        public DidoData onFieldList(FieldList fieldList) {
+            return didoOmmData.data(fieldList);
+        }
+
+        @Override
+        public PartialData onPartialFieldList(FieldList fieldList) {
+            return didoOmmData.partial(fieldList);
+        }
+    }
+
     static DidoOmmManager didoOmmManager(DataDictionary dictionary,
                                          DataSchema schema,
                                          boolean partialSchema,
@@ -279,11 +329,9 @@ public class MarketPriceClient implements OmmConsumerClient {
                 ignored -> {
                 } : schemaAware::setSchema;
 
-        Function<FieldList, DidoOmmData> didoOmmDataFunction;
-
         if (partialSchema || schema == null) {
             logger.info("Waiting for field list to define Schema.");
-            didoOmmDataFunction =
+            Function<FieldList, DidoOmmData> didoOmmDataFunction =
                     fieldList -> {
                         DidoOmmData dod = DidoOmmData.with()
                                 .schema(schema)
@@ -293,40 +341,17 @@ public class MarketPriceClient implements OmmConsumerClient {
                         schemaConsumer.accept(dod.getSchema());
                         return dod;
                     };
+
+            return new DidoOmmManagerUnknown(didoOmmDataFunction);
         } else {
+
             DidoOmmData didoOmmData = DidoOmmData.with()
                     .schema(schema)
                     .of(dictionary);
-            didoOmmDataFunction = fieldList -> didoOmmData;
             schemaConsumer.accept(didoOmmData.getSchema());
+            return new DidoOmmManagerKnown(didoOmmData);
         }
 
-        return new DidoOmmManager(didoOmmDataFunction);
-    }
-
-    // No or partial schema, we need to wait for a field
-    // list at the moment. There's now way of knowing from
-    // a directory what fields a service provides.
-    static class DidoOmmManager {
-
-        private final Function<FieldList, DidoOmmData> didoOmmDataFunction;
-
-        private volatile DidoOmmData didoOmmData;
-
-        DidoOmmManager(Function<FieldList, DidoOmmData> didoOmmDataFunction) {
-            this.didoOmmDataFunction = didoOmmDataFunction;
-        }
-
-        DidoData onFieldList(FieldList fieldList) {
-            if (didoOmmData == null) {
-                didoOmmData = didoOmmDataFunction.apply(fieldList);
-            }
-            return didoOmmData.data(fieldList);
-        }
-
-        PartialData onPartialFieldList(FieldList fieldList) {
-            return didoOmmData.partial(fieldList);
-        }
     }
 
     public static Settings with() {
@@ -355,8 +380,7 @@ public class MarketPriceClient implements OmmConsumerClient {
             String key = statusMsg.name();
             dataConsumer.onDelete(key);
             logger.debug("onStatusMsg: {}, D", statusMsg);
-        }
-        else {
+        } else {
             logger.info("onStatusMsg: Ignoring {}", statusMsg);
         }
     }

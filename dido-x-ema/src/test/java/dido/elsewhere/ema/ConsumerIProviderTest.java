@@ -16,7 +16,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -28,15 +30,21 @@ class ConsumerIProviderTest {
     private static final Logger logger = LoggerFactory.getLogger(ConsumerIProviderTest.class);
 
     @Test
-    void iProviderConsumer() throws InterruptedException, ArooaConversionException {
+    void iProviderConsumer() throws InterruptedException, ArooaConversionException, IOException {
 
         File providerConfig = new File(Objects.requireNonNull(
                 getClass().getResource("/examples/EmaIProvider.xml")).getFile());
         File clientConfig = new File(Objects.requireNonNull(
                 getClass().getResource("/examples/EmaConsumer.xml")).getFile());
 
+        int port = DidoEmaTestUtil.freePort();
+
+        Properties properties = new Properties();
+        properties.setProperty("provider.port", Integer.toString(port));
+
         Oddjob providerOddjob = new Oddjob();
         providerOddjob.setFile(providerConfig);
+        providerOddjob.setProperties(properties);
 
         StateSteps serverStates = new StateSteps(providerOddjob);
         serverStates.startCheck(StateConditions.READY,
@@ -48,6 +56,7 @@ class ConsumerIProviderTest {
 
         Oddjob clientOddjob = new Oddjob();
         clientOddjob.setFile(clientConfig);
+        clientOddjob.setProperties(properties);
 
         StateSteps clientStates = new StateSteps(clientOddjob);
         clientStates.startCheck(StateConditions.READY,
@@ -96,15 +105,21 @@ class ConsumerIProviderTest {
     }
 
     @Test
-    void legacyIndexExample() throws InterruptedException, ArooaConversionException {
+    void legacyIndexExample() throws InterruptedException, ArooaConversionException, IOException {
 
         File providerConfig = new File(Objects.requireNonNull(
                 getClass().getResource("/examples/LegacyIndexIProvider.xml")).getFile());
         File clientConfig = new File(Objects.requireNonNull(
                 getClass().getResource("/examples/LegacyIndexConsumer.xml")).getFile());
 
+        int port = DidoEmaTestUtil.freePort();
+
+        Properties properties = new Properties();
+        properties.setProperty("provider.port", Integer.toString(port));
+
         Oddjob providerOddjob = new Oddjob();
         providerOddjob.setFile(providerConfig);
+        providerOddjob.setProperties(properties);
 
         StateSteps serverStates = new StateSteps(providerOddjob);
         serverStates.startCheck(StateConditions.READY,
@@ -116,6 +131,7 @@ class ConsumerIProviderTest {
 
         Oddjob clientOddjob = new Oddjob();
         clientOddjob.setFile(clientConfig);
+        clientOddjob.setProperties(properties);
 
         StateSteps clientStates = new StateSteps(clientOddjob);
         clientStates.startCheck(StateConditions.READY,

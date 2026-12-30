@@ -5,13 +5,15 @@ import dido.data.DidoData;
 import dido.data.partial.PartialData;
 import dido.data.schema.SchemaAware;
 import dido.flow.DidoSubscription;
-import dido.flow.KeyedDataEvent;
 import dido.flow.KeyedDataConsumer;
+import dido.flow.KeyedDataEvent;
 import dido.flow.util.KeyUtil;
 import dido.table.internal.DataTableBasic;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -34,7 +36,9 @@ public class BasicTableService<K extends Comparable<K>>
 
     private Consumer<? super DidoData> to;
 
-    private DidoSubscription subscription;
+    private final Queue<Runnable> closeTasks =  new ConcurrentLinkedQueue<>();
+
+    private KeyedDataConsumer<? super K> dataTo;
 
     @Override
     public void setSchema(DataSchema schema) {
@@ -58,7 +62,7 @@ public class BasicTableService<K extends Comparable<K>>
 
         if (to != null) {
 
-            subscription = table.subscribeKeyedData(new KeyedDataConsumer<>() {
+            DidoSubscription subscription = table.subscribeKeyedData(new KeyedDataConsumer<>() {
                 @Override
                 public void onData(K key, DidoData data) {
                     to.accept(data);
@@ -73,12 +77,24 @@ public class BasicTableService<K extends Comparable<K>>
                 public void onDelete(K key) {
                 }
             });
+            closeTasks.add(subscription::close);
 
             if (to instanceof SchemaAware schemaAware) {
                 schemaAware.setSchema(subscription.getSchema());
             }
         }
+
+        if (dataTo != null) {
+
+            DidoSubscription subscription = table.subscribeKeyedData(dataTo);
+            closeTasks.add(subscription::close);
+
+            if (dataTo instanceof SchemaAware schemaAware) {
+                schemaAware.setSchema(subscription.getSchema());
+            }
+        }
     }
+
 
     public void start() {
         // Everything happens when schema set.
@@ -88,9 +104,8 @@ public class BasicTableService<K extends Comparable<K>>
     }
 
     public void stop() {
-        if (subscription != null) {
-            subscription.close();
-            subscription = null;
+        while (closeTasks.isEmpty()) {
+            closeTasks.remove().run();
         }
         // Table won't be destroyed until reset.
     }
@@ -181,6 +196,14 @@ public class BasicTableService<K extends Comparable<K>>
 
     public void setTo(Consumer<? super DidoData> to) {
         this.to = to;
+    }
+
+    public KeyedDataConsumer<? super K> getDataTo() {
+        return dataTo;
+    }
+
+    public void setDataTo(KeyedDataConsumer<? super K> dataTo) {
+        this.dataTo = dataTo;
     }
 
     @Override

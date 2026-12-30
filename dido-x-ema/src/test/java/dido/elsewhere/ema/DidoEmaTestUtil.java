@@ -7,8 +7,10 @@ import com.refinitiv.ema.access.JUnitTestConnect;
 import com.refinitiv.ema.rdm.DataDictionary;
 import com.refinitiv.eta.codec.Codec;
 
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.net.ServerSocket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -88,5 +90,13 @@ public class DidoEmaTestUtil {
 
     public static List<FieldEntry> loadedFieldEntries(FieldList fieldList, DataDictionary dictionary) {
         return fieldEntriesFrom(loadedFieldList(fieldList, dictionary));
+    }
+
+    public static int freePort() throws IOException {
+        try (
+                ServerSocket socket = new ServerSocket(0);
+        ) {
+            return socket.getLocalPort();
+        }
     }
 }
